@@ -1,0 +1,24 @@
+# ---- 01_rag_retrieval_evaluation ----
+pdfplumber
+pymupdf
+pypdf
+tiktoken
+langchain-text-splitters
+langchain-community
+langchain-openai
+sentence-transformers
+chromadb
+nltk
+rank-bm25
+ragas
+datasets
+openai
+python-dotenv
+numpy
+pandas
+tqdm
+rich
+jupyter
+
+# ---- 02_genbi_hospital_ehr ----
+# (standard library sqlite3 + pandas, already listed above)

@@ -1,0 +1,32 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# Vector stores, embeddings and intermediate artefacts (rebuilt by the notebook)
+chroma_db/
+*.sqlite3
+*.faiss
+*.npy
+01_rag_retrieval_evaluation/data/chunks_*.json
+01_rag_retrieval_evaluation/outputs/
+
+# Raw corpus (third-party arXiv PDFs, ~330 MB) - see data/pdf_manifest.txt
+01_rag_retrieval_evaluation/data/pdfs/
+*.pdf
+*.zip
+__MACOSX/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
