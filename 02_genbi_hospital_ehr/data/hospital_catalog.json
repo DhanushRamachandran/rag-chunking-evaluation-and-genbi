@@ -1,0 +1,513 @@
+[
+  {
+    "dataset_id": "DS001",
+    "dataset_name": "patient_demographics",
+    "full_name": "Patient Master Demographics Registry",
+    "description": "The central patient identity and demographic repository for the hospital system. Contains all registered patients with their personal and insurance information. Serves as the master record for patient identity resolution across clinical and administrative systems. Each patient appears exactly once. Updated in real time as new patients are registered or demographics are updated.",
+    "schema_summary": [
+      {"field": "patient_id", "type": "integer", "description": "Unique patient master identifier (MRN equivalent)"},
+      {"field": "age", "type": "integer", "description": "Current age in years, derived from date of birth"},
+      {"field": "gender", "type": "string", "description": "Patient gender: M, F, or Other"},
+      {"field": "insurance_type", "type": "string", "description": "Primary insurance payer: Medicare, Medicaid, Private, Uninsured"},
+      {"field": "zip_code", "type": "string", "description": "Residential ZIP code for geographic analysis"},
+      {"field": "primary_care_physician_id", "type": "integer", "description": "Links to physician registry for PCP assignment"},
+      {"field": "created_at", "type": "date", "description": "Date patient was first registered in the system"}
+    ],
+    "update_frequency": "Real-time",
+    "data_owner": "Health Information Management",
+    "primary_use_cases": [
+      "Patient cohort identification by demographics",
+      "Insurance payer mix analysis",
+      "Geographic distribution of patient population",
+      "PCP panel size and attribution analysis",
+      "Joining to clinical tables as the base patient entity"
+    ],
+    "known_limitations": [
+      "Does not contain clinical diagnoses or encounter data",
+      "Age field is static snapshot — recalculated nightly",
+      "Does not include race/ethnicity fields (stored in separate SDOH dataset)",
+      "ZIP code accuracy depends on patient-reported data at registration"
+    ],
+    "related_datasets": ["DS002", "DS003", "DS004", "DS005"],
+    "data_sensitivity": "PHI",
+    "date_range": "2010-01-01 to present"
+  },
+  {
+    "dataset_id": "DS002",
+    "dataset_name": "hospital_admissions",
+    "full_name": "Inpatient Admissions and Encounters",
+    "description": "Records every inpatient admission to the hospital. Each row represents one admission encounter, including admission and discharge dates, ward assignment, admission type, attending physician, and DRG billing code. Used for length-of-stay analysis, capacity planning, and readmission quality metrics. The 30-day readmission rate derived from this dataset is a CMS core quality measure reported to the Joint Commission annually.",
+    "schema_summary": [
+      {"field": "admission_id", "type": "integer", "description": "Unique encounter identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "admission_date", "type": "date", "description": "Date of admission to hospital"},
+      {"field": "discharge_date", "type": "date", "description": "Date of discharge; NULL if patient is currently admitted"},
+      {"field": "ward", "type": "string", "description": "Clinical ward: ICU, General, Surgical, Cardiac, Oncology"},
+      {"field": "admission_type", "type": "string", "description": "Admission classification: Emergency, Elective, Transfer"},
+      {"field": "attending_physician_id", "type": "integer", "description": "Attending physician responsible for admission"},
+      {"field": "drg_code", "type": "string", "description": "Diagnosis Related Group code used for Medicare reimbursement"}
+    ],
+    "update_frequency": "Hourly batch from ADT (Admit-Discharge-Transfer) system",
+    "data_owner": "Clinical Informatics",
+    "primary_use_cases": [
+      "Length of stay (LOS) analysis",
+      "30-day readmission rate calculation (Joint Commission reporting)",
+      "ICU census and capacity planning",
+      "Physician admit volume and outcome tracking",
+      "DRG-based cost and reimbursement analysis",
+      "Emergency vs. elective admission patterns"
+    ],
+    "known_limitations": [
+      "Does not contain diagnosis or procedure codes — must join to diagnoses table",
+      "Discharge date is NULL for currently admitted patients — filter carefully",
+      "Transfers between wards within a stay appear as a single admission record",
+      "DRG code is assigned at discharge; may be preliminary for active admissions"
+    ],
+    "related_datasets": ["DS001", "DS003", "DS006", "DS009"],
+    "data_sensitivity": "PHI",
+    "date_range": "2015-01-01 to present"
+  },
+  {
+    "dataset_id": "DS003",
+    "dataset_name": "clinical_diagnoses",
+    "full_name": "Clinical Diagnosis and ICD-10 Coding",
+    "description": "Contains all clinical diagnoses recorded in the EHR, coded using ICD-10-CM. Each row is one diagnosis assigned to a patient, linked optionally to an inpatient admission (outpatient diagnoses have a NULL admission_id). Includes a primary_flag indicating the principal diagnosis driving admission. Used for disease prevalence analysis, comorbidity profiling, CMS quality reporting, and clinical research cohort identification.",
+    "schema_summary": [
+      {"field": "diagnosis_id", "type": "integer", "description": "Unique diagnosis record identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "admission_id", "type": "integer", "description": "Links to hospital_admissions; NULL for outpatient diagnoses"},
+      {"field": "icd10_code", "type": "string", "description": "ICD-10-CM code (e.g., E11.9 = Type 2 Diabetes without complications)"},
+      {"field": "description", "type": "string", "description": "Human-readable diagnosis description from ICD-10 codebook"},
+      {"field": "primary_flag", "type": "integer", "description": "1 = principal/primary diagnosis; 0 = secondary/comorbidity"},
+      {"field": "diagnosed_date", "type": "date", "description": "Date diagnosis was entered by clinician"}
+    ],
+    "update_frequency": "Real-time (clinician entry in EHR)",
+    "data_owner": "Health Information Management / Clinical Coding",
+    "primary_use_cases": [
+      "Disease prevalence and incidence analysis",
+      "Patient cohort building (e.g., all Type 2 Diabetes patients)",
+      "Comorbidity burden analysis",
+      "CMS chronic condition quality reporting",
+      "ICD-10 based risk stratification",
+      "Clinical trial eligibility screening"
+    ],
+    "known_limitations": [
+      "Coding accuracy depends on physician documentation quality",
+      "Secondary diagnoses may be under-coded in outpatient settings",
+      "ICD-10 codes change annually — historical code mapping required for longitudinal studies",
+      "Outpatient diagnoses have NULL admission_id; inner join to admissions will exclude them"
+    ],
+    "related_datasets": ["DS001", "DS002", "DS004", "DS009"],
+    "data_sensitivity": "PHI",
+    "date_range": "2018-01-01 to present"
+  },
+  {
+    "dataset_id": "DS004",
+    "dataset_name": "medication_orders",
+    "full_name": "Medication Orders and Prescriptions",
+    "description": "Comprehensive record of all medication orders generated in the EHR, including inpatient and outpatient prescriptions. Each row represents one medication prescribed to a patient. Includes active status (end_date NULL for active medications), dosage, and prescribing physician. Used for formulary compliance, polypharmacy detection, drug-disease contraindication monitoring, and medication adherence research. This dataset is the source of truth for reconciliation at hospital admission.",
+    "schema_summary": [
+      {"field": "medication_id", "type": "integer", "description": "Unique medication order identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "drug_name", "type": "string", "description": "Generic drug name (e.g., metformin, lisinopril, warfarin)"},
+      {"field": "dosage", "type": "string", "description": "Dose amount and unit (e.g., 500mg, 10 units)"},
+      {"field": "frequency", "type": "string", "description": "Dosing schedule (e.g., twice daily, as needed)"},
+      {"field": "start_date", "type": "date", "description": "Date medication was prescribed or order became active"},
+      {"field": "end_date", "type": "date", "description": "Date discontinued; NULL if medication is currently active"},
+      {"field": "prescribing_physician_id", "type": "integer", "description": "Links to physician registry"}
+    ],
+    "update_frequency": "Real-time (EHR order entry)",
+    "data_owner": "Pharmacy Informatics",
+    "primary_use_cases": [
+      "Active medication list for patient care transitions",
+      "Polypharmacy risk identification (5+ concurrent medications)",
+      "Drug-disease contraindication alerts (e.g., metformin in CKD)",
+      "Formulary compliance and drug utilization review",
+      "Prescribing pattern analysis by physician or specialty",
+      "Medication reconciliation at admission and discharge"
+    ],
+    "known_limitations": [
+      "Does not confirm medication was dispensed or taken (see DS009 for dispensing records)",
+      "PRN (as-needed) medications may be ordered but rarely used",
+      "Historical orders may lack end_date due to migration from legacy system (pre-2019)",
+      "Dosage stored as free text — normalization required for dosage analysis"
+    ],
+    "related_datasets": ["DS001", "DS003", "DS005", "DS009"],
+    "data_sensitivity": "PHI",
+    "date_range": "2019-01-01 to present"
+  },
+  {
+    "dataset_id": "DS005",
+    "dataset_name": "lab_results",
+    "full_name": "Laboratory Test Results",
+    "description": "All laboratory test results ordered through the hospital's LIS (Laboratory Information System), including chemistry panels, hematology, microbiology, and specialized assays. Each row is one test result for one patient. Includes numeric result, unit, reference range, abnormal flag, and test date. Widely used for clinical monitoring, disease management (e.g., HbA1c for diabetes, eGFR for kidney function), and predictive modeling.",
+    "schema_summary": [
+      {"field": "lab_id", "type": "integer", "description": "Unique laboratory result identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "test_name", "type": "string", "description": "Test name (e.g., HbA1c, eGFR, troponin, WBC, BNP)"},
+      {"field": "result_value", "type": "real", "description": "Numeric result value"},
+      {"field": "unit", "type": "string", "description": "Unit of measurement (e.g., %, mg/dL, pg/mL)"},
+      {"field": "reference_range", "type": "string", "description": "Normal reference range as string (e.g., 4.0-5.6)"},
+      {"field": "abnormal_flag", "type": "integer", "description": "1 = outside reference range; 0 = within normal limits"},
+      {"field": "test_date", "type": "date", "description": "Date specimen was collected or test was performed"}
+    ],
+    "update_frequency": "Near real-time (results transmitted from LIS within 1 hour of finalization)",
+    "data_owner": "Laboratory Services / Clinical Informatics",
+    "primary_use_cases": [
+      "Diabetes management: HbA1c trending and glycemic control monitoring",
+      "Kidney function monitoring: eGFR and creatinine for CKD staging",
+      "Cardiac biomarker analysis: troponin and BNP for heart failure",
+      "Sepsis early warning: WBC trends and culture results",
+      "Drug level monitoring (e.g., vancomycin trough levels)",
+      "Predictive ML features for clinical deterioration models"
+    ],
+    "known_limitations": [
+      "Microbiology culture results stored separately in DS012 (Infection Control)",
+      "Reference ranges may vary by laboratory analyzer — normalization needed for cross-site studies",
+      "Results from external labs (e.g., reference lab sends) may have delayed transmission",
+      "Point-of-care (POC) glucose values may be in a separate POC dataset"
+    ],
+    "related_datasets": ["DS001", "DS003", "DS004", "DS007"],
+    "data_sensitivity": "PHI",
+    "date_range": "2020-01-01 to present"
+  },
+  {
+    "dataset_id": "DS006",
+    "dataset_name": "physician_registry",
+    "full_name": "Physician and Provider Registry",
+    "description": "Master registry of all physicians and advanced practice providers credentialed at the hospital. Contains specialty, department, and NPI (National Provider Identifier). Used as a reference table in joins to link patient encounters, diagnoses, and prescriptions back to their ordering clinician. Also used for credentialing analysis, physician panel reports, and quality scorecards.",
+    "schema_summary": [
+      {"field": "physician_id", "type": "integer", "description": "Internal physician identifier"},
+      {"field": "name", "type": "string", "description": "Full name (e.g., Dr. Jane Smith)"},
+      {"field": "specialty", "type": "string", "description": "Clinical specialty (e.g., Endocrinology, Cardiology)"},
+      {"field": "department", "type": "string", "description": "Hospital department (e.g., Internal Medicine, Oncology)"},
+      {"field": "npi", "type": "string", "description": "10-digit National Provider Identifier (public identifier)"}
+    ],
+    "update_frequency": "Weekly batch from credentialing system",
+    "data_owner": "Medical Staff Office",
+    "primary_use_cases": [
+      "Linking patient outcomes to specific physicians or specialties",
+      "Physician admit volume and length-of-stay benchmarking",
+      "Specialty-level prescribing pattern analysis",
+      "Quality scorecard attribution",
+      "Credentialing status verification"
+    ],
+    "known_limitations": [
+      "Includes only credentialed attending physicians; residents and interns tracked separately in DS015",
+      "Physicians who left the institution remain in the table with inactive flag (not shown in schema but present in source)",
+      "NPI is a public identifier — does not constitute PHI"
+    ],
+    "related_datasets": ["DS001", "DS002", "DS003", "DS004"],
+    "data_sensitivity": "De-identified",
+    "date_range": "2010-01-01 to present"
+  },
+  {
+    "dataset_id": "DS007",
+    "dataset_name": "radiology_reports",
+    "full_name": "Radiology Imaging Reports (Unstructured)",
+    "description": "Free-text radiology reports for all imaging studies (X-ray, CT, MRI, ultrasound, PET) performed at the hospital. Each report contains the radiologist's findings and impression section. Stored as unstructured text; requires NLP processing for structured analysis. Linked to patients and admissions. Frequently used in clinical NLP research and multimodal AI applications combining imaging data with report text.",
+    "schema_summary": [
+      {"field": "report_id", "type": "integer", "description": "Unique report identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "admission_id", "type": "integer", "description": "Links to hospital_admissions (nullable for outpatient imaging)"},
+      {"field": "modality", "type": "string", "description": "Imaging modality: CT, MRI, XR, US, PET"},
+      {"field": "body_part", "type": "string", "description": "Body region imaged (e.g., chest, abdomen, brain)"},
+      {"field": "report_text", "type": "text", "description": "Full free-text radiology report (findings + impression)"},
+      {"field": "report_date", "type": "date", "description": "Date report was finalized by radiologist"},
+      {"field": "ordering_physician_id", "type": "integer", "description": "Physician who ordered the imaging study"}
+    ],
+    "update_frequency": "Real-time (reports finalized within 24 hours of imaging)",
+    "data_owner": "Radiology Informatics",
+    "primary_use_cases": [
+      "Clinical NLP: extracting structured findings from free text (e.g., fracture detection, nodule size)",
+      "Multimodal AI combining image features with report narrative",
+      "Incidental finding tracking (e.g., pulmonary nodule follow-up programs)",
+      "Radiology utilization and appropriateness review",
+      "Research cohort enrichment when diagnosis codes are insufficient"
+    ],
+    "known_limitations": [
+      "Unstructured text requires NLP pipeline before quantitative analysis",
+      "Report language varies significantly by radiologist and modality",
+      "Images (DICOM files) are stored in the PACS system — not in this dataset",
+      "Preliminary reads are overwritten when final report is signed — no version history"
+    ],
+    "related_datasets": ["DS001", "DS002", "DS003"],
+    "data_sensitivity": "PHI",
+    "date_range": "2017-01-01 to present"
+  },
+  {
+    "dataset_id": "DS008",
+    "dataset_name": "er_triage",
+    "full_name": "Emergency Department Triage and Flow",
+    "description": "Captures all Emergency Department (ED) visits, including patients who were triaged and discharged without admission. Each row is one ED visit with triage time, chief complaint, ESI (Emergency Severity Index) triage level, disposition, and door-to-physician time. Used for ED throughput analysis, triage quality review, and left-without-being-seen (LWBS) rate monitoring. ED visits that result in inpatient admission are linked to hospital_admissions.",
+    "schema_summary": [
+      {"field": "ed_visit_id", "type": "integer", "description": "Unique ED visit identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "arrival_time", "type": "timestamp", "description": "Date and time patient arrived in ED"},
+      {"field": "triage_time", "type": "timestamp", "description": "Date and time triage assessment was completed"},
+      {"field": "esi_level", "type": "integer", "description": "Emergency Severity Index 1-5 (1=immediate, 5=non-urgent)"},
+      {"field": "chief_complaint", "type": "string", "description": "Free-text chief complaint recorded at triage"},
+      {"field": "disposition", "type": "string", "description": "Outcome: Admitted, Discharged, Transferred, LWBS, Expired"},
+      {"field": "admission_id", "type": "integer", "description": "Links to hospital_admissions if patient was admitted; NULL otherwise"},
+      {"field": "door_to_physician_minutes", "type": "integer", "description": "Minutes from arrival to first physician contact"}
+    ],
+    "update_frequency": "Real-time from ED information system",
+    "data_owner": "Emergency Medicine",
+    "primary_use_cases": [
+      "ED throughput and flow optimization",
+      "Door-to-physician time benchmarking (CMS quality metric)",
+      "LWBS rate monitoring and root cause analysis",
+      "ED visit to inpatient admission conversion analysis",
+      "Triage acuity distribution and staffing models",
+      "Sepsis pathway compliance (ESI 1-2 patients)"
+    ],
+    "known_limitations": [
+      "Chief complaint is free text — requires NLP or code normalization for analysis",
+      "Does not include detailed clinical notes from ED encounter",
+      "LWBS patients have no clinical outcome data by definition",
+      "Observation status patients may appear as admitted but are not true inpatient stays"
+    ],
+    "related_datasets": ["DS002", "DS001", "DS012"],
+    "data_sensitivity": "PHI",
+    "date_range": "2019-01-01 to present"
+  },
+  {
+    "dataset_id": "DS009",
+    "dataset_name": "pharmacy_dispensing",
+    "full_name": "Pharmacy Dispensing Records",
+    "description": "Records actual medication dispensing events by the hospital pharmacy — as opposed to medication_orders (DS004) which records what was prescribed. Each row represents a dispense event: a specific quantity of a drug physically given to a patient or administered by nursing. Used for medication adherence analysis, formulary utilization, drug waste tracking, and controlled substance audit trails. The join between medication_orders and pharmacy_dispensing reveals the gap between prescribing and administration.",
+    "schema_summary": [
+      {"field": "dispense_id", "type": "integer", "description": "Unique dispensing event identifier"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "medication_id", "type": "integer", "description": "Links to medication_orders — the order being filled"},
+      {"field": "drug_name", "type": "string", "description": "Generic drug name dispensed"},
+      {"field": "quantity_dispensed", "type": "real", "description": "Quantity in the dispensing unit (e.g., tablets, mL)"},
+      {"field": "dispense_date", "type": "timestamp", "description": "Date and time of dispensing event"},
+      {"field": "dispensing_pharmacist_id", "type": "integer", "description": "Pharmacist who verified and dispensed"},
+      {"field": "route", "type": "string", "description": "Administration route: oral, IV, topical, subcutaneous"}
+    ],
+    "update_frequency": "Real-time from pharmacy system",
+    "data_owner": "Pharmacy Services",
+    "primary_use_cases": [
+      "Medication adherence and gap analysis",
+      "Controlled substance (opioid) dispensing audit",
+      "Formulary compliance vs. prescribing patterns",
+      "IV medication utilization and waste reduction",
+      "Antimicrobial stewardship (antibiotic days of therapy)"
+    ],
+    "known_limitations": [
+      "Only covers inpatient and outpatient pharmacy dispenses at this institution — retail pharmacy fills not included",
+      "Does not confirm medication was actually administered to patient (nurse administration in MAR is separate)",
+      "Some emergency department medications are dispensed via Pyxis automated dispensers and appear with different source codes"
+    ],
+    "related_datasets": ["DS004", "DS001", "DS002"],
+    "data_sensitivity": "PHI",
+    "date_range": "2020-01-01 to present"
+  },
+  {
+    "dataset_id": "DS010",
+    "dataset_name": "billing_claims",
+    "full_name": "Hospital Billing Claims and Charges",
+    "description": "Contains itemized charges and claim submissions for all hospital encounters. Each row is one charge line item associated with an admission or outpatient visit. Includes procedure codes (CPT), charge amounts, and claim status. Used by Finance for revenue cycle analysis and by Quality for DRG optimization. NOTE: Charges in this dataset are list prices, not negotiated rates or actual reimbursement. Claims may be in preliminary status during the billing cycle — never use preliminary claims for finalized financial reporting.",
+    "schema_summary": [
+      {"field": "claim_id", "type": "integer", "description": "Unique claim identifier"},
+      {"field": "admission_id", "type": "integer", "description": "Links to hospital_admissions"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "cpt_code", "type": "string", "description": "CPT procedure code for the service rendered"},
+      {"field": "charge_amount", "type": "real", "description": "Listed charge amount (NOT reimbursement amount)"},
+      {"field": "claim_status", "type": "string", "description": "Preliminary / Submitted / Paid / Denied / Adjusted"},
+      {"field": "service_date", "type": "date", "description": "Date the service was rendered"},
+      {"field": "insurance_type", "type": "string", "description": "Payer for this claim"}
+    ],
+    "update_frequency": "End-of-day batch from billing system",
+    "data_owner": "Revenue Cycle / Finance",
+    "primary_use_cases": [
+      "Revenue cycle management and claim denial analysis",
+      "DRG case-mix and financial performance reporting",
+      "Cost-per-encounter analysis by service line",
+      "Payer mix and reimbursement benchmarking"
+    ],
+    "known_limitations": [
+      "DO NOT use for cost analysis — contains list charges, not actual costs or reimbursements",
+      "Preliminary claims (claim_status = 'Preliminary') should be excluded from financial reporting",
+      "CPT codes for evaluation and management (E&M) services are manually coded and subject to audit",
+      "Claims denied and resubmitted may appear as duplicate records with different claim_status values"
+    ],
+    "related_datasets": ["DS002", "DS001", "DS003"],
+    "data_sensitivity": "PHI",
+    "date_range": "2016-01-01 to present"
+  },
+  {
+    "dataset_id": "DS011",
+    "dataset_name": "surgical_procedures",
+    "full_name": "Surgical and Procedural Records",
+    "description": "Records all surgical procedures and major invasive procedures performed in the OR, hybrid OR, cardiac cath lab, and interventional radiology suite. Each row is one procedure linked to an admission. Contains procedure codes (CPT and ICD-10-PCS), operating surgeon, anesthesiologist, procedure duration, and ASA physical status classification. Used for surgical outcomes research, OR scheduling optimization, and complication analysis.",
+    "schema_summary": [
+      {"field": "procedure_id", "type": "integer", "description": "Unique procedure record"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "admission_id", "type": "integer", "description": "Links to hospital_admissions"},
+      {"field": "cpt_code", "type": "string", "description": "CPT procedure code"},
+      {"field": "icd10_pcs_code", "type": "string", "description": "ICD-10-PCS procedure code for inpatient procedures"},
+      {"field": "description", "type": "string", "description": "Human-readable procedure description"},
+      {"field": "procedure_date", "type": "date", "description": "Date procedure was performed"},
+      {"field": "surgeon_id", "type": "integer", "description": "Links to physician registry"},
+      {"field": "duration_minutes", "type": "integer", "description": "Total procedure time in minutes"},
+      {"field": "asa_class", "type": "integer", "description": "ASA physical status 1-5 at time of procedure"}
+    ],
+    "update_frequency": "Daily batch from OR scheduling and documentation system",
+    "data_owner": "Surgical Services",
+    "primary_use_cases": [
+      "Surgical volume and case-mix analysis",
+      "OR utilization and block time management",
+      "Complication rates by procedure type and surgeon",
+      "Surgical outcome benchmarking (NSQIP registry inputs)",
+      "Anesthesia risk stratification using ASA class"
+    ],
+    "known_limitations": [
+      "Minor bedside procedures (e.g., central line placement, lumbar puncture) are in a separate procedures dataset",
+      "Duration time includes setup and cleanup — may overestimate actual surgical time",
+      "NSQIP-specific fields are in a separate, access-restricted dataset"
+    ],
+    "related_datasets": ["DS002", "DS001", "DS003", "DS010"],
+    "data_sensitivity": "PHI",
+    "date_range": "2018-01-01 to present"
+  },
+  {
+    "dataset_id": "DS012",
+    "dataset_name": "infection_control",
+    "full_name": "Infection Control and Microbiology Records",
+    "description": "Contains all microbiology culture results, hospital-acquired infection (HAI) events, and infection control surveillance data. Includes blood cultures, urine cultures, respiratory cultures, and wound cultures with organism identification and antibiotic susceptibility results. HAI events (CLABSI, CAUTI, SSI, VAP) are documented with onset date and case definition. This dataset is used for antimicrobial stewardship, infection control reporting to the CDC NHSN, and sepsis pathway performance.",
+    "schema_summary": [
+      {"field": "culture_id", "type": "integer", "description": "Unique culture record"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "admission_id", "type": "integer", "description": "Links to hospital_admissions"},
+      {"field": "specimen_type", "type": "string", "description": "Blood, urine, respiratory, wound, CSF"},
+      {"field": "organism", "type": "string", "description": "Identified pathogen (e.g., E.coli, MRSA, Klebsiella)"},
+      {"field": "susceptibility_result", "type": "text", "description": "Antibiotic susceptibility panel results (semi-structured text)"},
+      {"field": "hai_flag", "type": "integer", "description": "1 = hospital-acquired infection event; 0 = community-acquired"},
+      {"field": "hai_type", "type": "string", "description": "HAI classification: CLABSI, CAUTI, SSI, VAP, CDI (NULL if not HAI)"},
+      {"field": "collection_date", "type": "date", "description": "Date specimen was collected"}
+    ],
+    "update_frequency": "Real-time from LIS; HAI classification updated within 72 hours of determination",
+    "data_owner": "Infection Prevention and Control",
+    "primary_use_cases": [
+      "HAI rate calculation for NHSN reporting",
+      "Antimicrobial resistance surveillance (e.g., MRSA, CRE prevalence)",
+      "Sepsis care bundle compliance monitoring",
+      "Antibiotic stewardship: time to appropriate therapy",
+      "Outbreak investigation and contact tracing support"
+    ],
+    "known_limitations": [
+      "Susceptibility results are semi-structured — require parsing for quantitative analysis",
+      "HAI classification is nurse/IPC-driven and subject to determination lag",
+      "Negative cultures (no growth) are stored but may not be systematically complete for all patients",
+      "NHSN reporting fields are access-restricted to IPC team only"
+    ],
+    "related_datasets": ["DS002", "DS005", "DS004"],
+    "data_sensitivity": "PHI",
+    "date_range": "2019-01-01 to present"
+  },
+  {
+    "dataset_id": "DS013",
+    "dataset_name": "clinical_trials_registry",
+    "full_name": "Clinical Trials and Research Study Registry",
+    "description": "Tracks all IRB-approved clinical trials and observational studies active at the hospital. For each study, lists eligibility criteria, enrollment status, principal investigator, and enrolled patients (where consent has been obtained). Used by research coordinators to identify eligible patients for enrollment and by the IRB office for compliance monitoring. This is the only dataset in the hospital system that links patients to research participation status.",
+    "schema_summary": [
+      {"field": "trial_id", "type": "string", "description": "NCT number or internal IRB protocol number"},
+      {"field": "study_name", "type": "string", "description": "Full study title"},
+      {"field": "phase", "type": "string", "description": "Study phase: Observational, Phase 1, Phase 2, Phase 3, Phase 4"},
+      {"field": "therapeutic_area", "type": "string", "description": "Disease or specialty focus (e.g., Oncology, Cardiology)"},
+      {"field": "enrollment_status", "type": "string", "description": "Recruiting / Completed / Suspended / Closed"},
+      {"field": "pi_physician_id", "type": "integer", "description": "Principal Investigator, links to physician registry"},
+      {"field": "patient_id", "type": "integer", "description": "Enrolled patient (one row per enrollment); NULL for study metadata rows"},
+      {"field": "consent_date", "type": "date", "description": "Date informed consent was obtained"},
+      {"field": "eligibility_criteria", "type": "text", "description": "Inclusion and exclusion criteria as free text"}
+    ],
+    "update_frequency": "Weekly batch from CTMS (Clinical Trial Management System)",
+    "data_owner": "Office of Research / IRB",
+    "primary_use_cases": [
+      "Identifying patients eligible for active clinical trials",
+      "Research participation history for patients being recruited",
+      "Study enrollment tracking and milestone reporting",
+      "IRB compliance and protocol deviation monitoring"
+    ],
+    "known_limitations": [
+      "Enrollment requires patient consent — patients who declined enrollment do not appear",
+      "Eligibility criteria are free text and not computable without NLP",
+      "Historical completed trials remain in registry but enrollment data may be partially archived",
+      "Access to patient-level enrollment data requires IRB-approved data use agreement"
+    ],
+    "related_datasets": ["DS001", "DS003", "DS006"],
+    "data_sensitivity": "PHI (requires IRB approval for access)",
+    "date_range": "2015-01-01 to present"
+  },
+  {
+    "dataset_id": "DS014",
+    "dataset_name": "sdoh_screening",
+    "full_name": "Social Determinants of Health Screening Results",
+    "description": "Contains results of standardized SDOH screening assessments administered to patients, primarily in primary care and ED settings. Screens for food insecurity, housing instability, transportation barriers, social isolation, and financial hardship using validated instruments (AHC-HRSN, PRAPARE). De-identified version available for population health research. Used for care management referrals, population health stratification, and health equity analytics.",
+    "schema_summary": [
+      {"field": "screening_id", "type": "integer", "description": "Unique screening event"},
+      {"field": "patient_id", "type": "integer", "description": "Links to patient_demographics"},
+      {"field": "screen_date", "type": "date", "description": "Date screening was administered"},
+      {"field": "instrument", "type": "string", "description": "Screening tool used: AHC-HRSN, PRAPARE, or custom"},
+      {"field": "food_insecurity_flag", "type": "integer", "description": "1 = positive screen for food insecurity"},
+      {"field": "housing_instability_flag", "type": "integer", "description": "1 = positive screen for housing instability"},
+      {"field": "transportation_barrier_flag", "type": "integer", "description": "1 = positive screen for transportation barriers"},
+      {"field": "financial_hardship_flag", "type": "integer", "description": "1 = positive screen for financial strain"},
+      {"field": "referral_made", "type": "integer", "description": "1 = community resource referral was made at this visit"}
+    ],
+    "update_frequency": "Monthly batch from care management system",
+    "data_owner": "Population Health / Care Management",
+    "primary_use_cases": [
+      "SDOH burden analysis for population health programs",
+      "Health equity analytics: SDOH burden by race, ZIP code, insurance type",
+      "Care management prioritization (high SDOH burden patients)",
+      "Evaluating impact of social needs interventions on clinical outcomes",
+      "CMS Innovation Center value-based care reporting"
+    ],
+    "known_limitations": [
+      "Screening completion rate is ~40% — significant non-response bias",
+      "De-identified version removes direct patient identifiers but retains ZIP code and demographics",
+      "Only administered in primary care and ED settings — hospitalized patients rarely screened",
+      "Race and ethnicity data (used for equity analysis) stored in this dataset, not in DS001"
+    ],
+    "related_datasets": ["DS001", "DS002", "DS008"],
+    "data_sensitivity": "De-identified version available; PHI version requires additional access",
+    "date_range": "2021-01-01 to present"
+  },
+  {
+    "dataset_id": "DS015",
+    "dataset_name": "staff_scheduling",
+    "full_name": "Clinical Staff Scheduling and Shift Records",
+    "description": "Contains shift schedules and worked hours for all clinical staff including nurses, resident physicians, attending physicians on call, and allied health professionals. Each row represents one scheduled or worked shift. Used for workforce management, patient-to-nurse ratio compliance (CMS CoP requirements), and analyzing the relationship between staffing levels and clinical outcomes (e.g., falls, pressure injuries, HAIs). Contains no patient PHI — purely operational workforce data.",
+    "schema_summary": [
+      {"field": "shift_id", "type": "integer", "description": "Unique shift record"},
+      {"field": "staff_id", "type": "integer", "description": "Internal staff identifier (not patient ID)"},
+      {"field": "staff_role", "type": "string", "description": "RN, LPN, Resident MD, Attending MD, PA, NP, Tech"},
+      {"field": "unit", "type": "string", "description": "Clinical unit or ward (e.g., ICU, 4-North, ED)"},
+      {"field": "shift_start", "type": "timestamp", "description": "Scheduled or actual shift start time"},
+      {"field": "shift_end", "type": "timestamp", "description": "Scheduled or actual shift end time"},
+      {"field": "shift_type", "type": "string", "description": "Scheduled / Float / Overtime / On-call"},
+      {"field": "census_at_shift_start", "type": "integer", "description": "Patient census on the unit when shift began"}
+    ],
+    "update_frequency": "Real-time from workforce management system",
+    "data_owner": "Nursing Operations / Human Resources",
+    "primary_use_cases": [
+      "Patient-to-nurse ratio monitoring and compliance",
+      "Overtime and float pool utilization analysis",
+      "Linking staffing levels to quality outcomes (e.g., falls, HAPI rates)",
+      "Resident duty hour compliance monitoring (ACGME requirements)",
+      "Workforce planning and labor cost analysis"
+    ],
+    "known_limitations": [
+      "Contains staff IDs, not patient IDs — cannot be directly joined to clinical datasets without a unit-level census link",
+      "Scheduled vs. actual shift times differ — both are stored but require careful interpretation",
+      "Does not include contract/agency staff (tracked in a separate HR system)",
+      "Sensitive HR data — access restricted to Operations and HR teams"
+    ],
+    "related_datasets": ["DS002", "DS008"],
+    "data_sensitivity": "De-identified (no patient data; staff IDs are internal only)",
+    "date_range": "2020-01-01 to present"
+  }
+]

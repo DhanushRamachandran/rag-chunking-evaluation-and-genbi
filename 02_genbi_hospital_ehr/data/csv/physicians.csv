@@ -1,0 +1,31 @@
+,physician_id,name,specialty,department,npi
+0,1,Dr. James Wilson,Cardiology,Cardiovascular,2051802512
+1,2,Dr. Patricia Thompson,Nephrology,Internal Medicine,9963334018
+2,3,Dr. Mary Smith,Surgery,Surgical,1402418010
+3,4,Dr. Christopher Robinson,Oncology,Oncology,9703905715
+4,5,Dr. Amanda Jackson,Oncology,Oncology,6241752544
+5,6,Dr. David Smith,Infectious Disease,Internal Medicine,7110082321
+6,7,Dr. John Miller,Pulmonology,Internal Medicine,2445662585
+7,8,Dr. Daniel Brown,Cardiology,Cardiovascular,9776552803
+8,9,Dr. Amanda Brown,Neurology,Neurosciences,2625792787
+9,10,Dr. Barbara Robinson,Hospitalist,Internal Medicine,1298737106
+10,11,Dr. Barbara Williams,Oncology,Oncology,4673561638
+11,12,Dr. Daniel Wilson,Cardiology,Cardiovascular,8877444318
+12,13,Dr. Emily Anderson,Nephrology,Internal Medicine,3783290795
+13,14,Dr. Jennifer Thompson,Infectious Disease,Internal Medicine,4131575764
+14,15,Dr. Matthew Thomas,Nephrology,Internal Medicine,1240251661
+15,16,Dr. Sarah Thomas,Endocrinology,Internal Medicine,2149938334
+16,17,Dr. Ethan Taylor,Oncology,Oncology,7439149233
+17,18,Dr. John Wilson,Neurology,Neurosciences,1599707677
+18,19,Dr. Amanda Wilson,Hospitalist,Internal Medicine,7801222128
+19,20,Dr. Linda Jones,Emergency Medicine,Emergency,7483366056
+20,21,Dr. Mary Brown,Cardiology,Cardiovascular,8217611860
+21,22,Dr. Robert Thomas,Infectious Disease,Internal Medicine,9573276057
+22,23,Dr. David Thompson,Hospitalist,Internal Medicine,9639245200
+23,24,Dr. Amanda Wilson,Cardiology,Cardiovascular,2461042543
+24,25,Dr. Jessica Garcia,Pulmonology,Internal Medicine,2948728483
+25,26,Dr. Christopher Garcia,Pulmonology,Internal Medicine,7980611182
+26,27,Dr. Olivia Miller,Hospitalist,Internal Medicine,5951406973
+27,28,Dr. Amanda Martin,Nephrology,Internal Medicine,4944899549
+28,29,Dr. Sarah Harris,Infectious Disease,Internal Medicine,1083651970
+29,30,Dr. Barbara Davis,Emergency Medicine,Emergency,1248786714
